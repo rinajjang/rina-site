@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>GAL's Talk</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.5 'Gowun Dodum',sans-serif;background:#f3d3e6;color:#111}
+main{width:min(100vw,calc(100svh * 390 / 844));aspect-ratio:390/844;overflow:hidden;margin:auto;position:relative;container-type:inline-size}
+.full{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#rina{position:absolute;left:-14.5%;top:16.8%;width:130.2%}
+#log{position:absolute;left:9%;right:9%;top:70%;height:19.5%;overflow-y:auto;font-size:5cqw}
+.msg{white-space:pre-wrap;overflow-wrap:anywhere}
+.me{font-size:3.6cqw;color:#8a1c67;text-align:right;margin-bottom:2cqw}
+#help{display:none;position:absolute;left:3%;right:3%;bottom:38%;padding:8px 12px;border-radius:12px;background:#1c1216;color:#fff;font-size:14px}
+#help a{color:#ffd3e8;margin-left:12px}
+form{position:absolute;left:6%;right:6%;bottom:4%;display:flex;gap:2cqw}
+input{flex:1;min-width:0;font:inherit;padding:9px 14px;border:2px solid #ae2281;border-radius:30px;background:#fff}
+button{font:16px 'Jua',sans-serif;padding:9px 16px;border:0;border-radius:30px;background:#ae2281;color:#fff}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #ff2e93;outline-offset:2px}
+dialog{margin:auto;width:min(90%,360px);border:4px solid #ae2281;border-radius:20px;padding:22px}
+dialog::backdrop{background:rgb(28 18 22/.7)}
+dialog h2{font:24px 'Jua',sans-serif}
+dialog p{margin:10px 0 16px;font-size:14px}
+dialog button{width:100%}
+</style>
+</head>
+<body>
+<main>
+  <img class="full" id="bg" src="img/bg.webp" alt="">
+  <img id="rina" src="img/default.webp" alt="의자에 앉은 리나">
+  <img class="full" src="img/chatbox.webp" alt="">
+  <img class="full" src="img/logo.webp" alt="GAL's Talk">
+  <div id="log" aria-live="polite"></div>
+  <div id="help">지금 바로 도움받기 <a href="tel:109">자살예방 109</a><a href="tel:112">긴급 112</a></div>
+  <form id="form">
+    <input id="input" maxlength="500" placeholder="고민 적어. 실명은 빼고" aria-label="고민 입력" autocomplete="off">
+    <button id="send">보내</button>
+  </form>
+</main>
+<dialog id="gate">
+  <h2>들어오기 전에</h2>
+  <p>리나는 AI야. 전문 상담은 아니야.<br>여기 쓴 얘기는 Google AI로 가고, 학습에 쓰이거나 사람이 볼 수도 있어. 실명·연락처·비밀은 넣어둬.<br>18세 이상만 이용할 수 있어.</p>
+  <button id="ok">18세 이상이고, 확인했어</button>
+</dialog>
+<script>
+const $ = id => document.getElementById(id);
+const faces = ['default','listen','empathy','surprise','angry','laugh'];
+faces.forEach(f => new Image().src = `img/${f}.webp`);
+const history = [];
+const setFace = f => $('rina').src = `img/${faces.includes(f) ? f : 'default'}.webp`;
+function add(text, me) {
+  const d = document.createElement('div');
+  d.className = me ? 'msg me' : 'msg';
+  d.textContent = text;
+  if (me) $('log').replaceChildren();
+  $('log').append(d);
+  $('log').scrollTop = 0;
+  return d;
+}
+add('왔어? 앉아.\n누가 우리 애 속 썩였어(¬_¬)');
+$('gate').showModal();
+$('gate').addEventListener('cancel', e => e.preventDefault());
+$('ok').onclick = () => $('gate').close();
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const text = $('input').value.trim();
+  if (!text || $('send').disabled) return;
+  $('input').value = '';
+  $('send').disabled = true;
+  add(text, true);
+  history.push({ role: 'user', text });
+  setFace('listen');
+  const wait = add('…');
+  try {
+    const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: history.slice(-9) }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error);
+    wait.textContent = d.text;
+    history.push({ role: 'model', text: d.text });
+    setFace(d.emotion);
+    if (d.serious) $('help').style.display = 'block';
+  } catch (err) {
+    history.pop();
+    wait.textContent = err instanceof TypeError || err instanceof SyntaxError ? '연결이 끊겼어. 다시 보내줘.' : err.message;
+    $('input').value = text;
+    setFace('default');
+  }
+  $('send').disabled = false;
+  $('log').scrollTop = 0;
+};
+</script>
+</body>
+</html>
